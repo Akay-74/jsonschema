@@ -2366,6 +2366,65 @@ class TestReferencing(TestCase):
                 validator.validate(12)
         self.assertFalse(w)
 
+    def test_ref_in_subschema_with_own_id(self):
+        """
+        A ``$ref`` in a subschema with its own ``$id`` resolves against that
+        ``$id``, under ``contains``, ``not``, ``if`` and ``oneOf`` (#1619).
+        """
+        subschema = {
+            "$id": "https://example.com/sub",
+            "$defs": {"x": {"type": "integer"}},
+            "$ref": "#/$defs/x",
+        }
+
+        def root(**keywords):
+            return validators.Draft202012Validator(
+                {
+                    "$id": "https://example.com/root",
+                    "$defs": {"x": {"type": "string"}},
+                    **keywords,
+                },
+            )
+
+        self.assertEqual(
+            (
+                root(contains=subschema).is_valid([1]),
+                root(**{"not": subschema}).is_valid(1),
+                root(**{"if": subschema, "then": False}).is_valid(1),
+                root(oneOf=[{"type": "integer"}, subschema]).is_valid(1),
+            ),
+            (True, False, False, False),
+        )
+
+    def test_ref_in_subschema_with_own_id_draft7_contains(self):
+        validator = validators.Draft7Validator(
+            {
+                "$id": "https://example.com/root",
+                "definitions": {"x": {"type": "string"}},
+                "contains": {
+                    "$id": "https://example.com/sub",
+                    "definitions": {"x": {"type": "integer"}},
+                    "allOf": [{"$ref": "#/definitions/x"}],
+                },
+            },
+        )
+        self.assertTrue(validator.is_valid([1]))
+
+    def test_ref_in_contains_subschema_with_own_id_unevaluated(self):
+        validator = validators.Draft202012Validator(
+            {
+                "$id": "https://example.com/root",
+                "$defs": {"x": {"type": "string"}},
+                "contains": {
+                    "$id": "https://example.com/sub",
+                    "$defs": {"x": {"type": "integer"}},
+                    "$ref": "#/$defs/x",
+                },
+                "unevaluatedItems": False,
+            },
+        )
+        self.assertTrue(validator.is_valid([1]))
+
 
 class TestRefResolver(TestCase):
     base_uri = ""

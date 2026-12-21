@@ -282,7 +282,7 @@ def find_evaluated_item_indexes_by_schema(validator, instance, schema):
         evaluated_indexes += list(range(len(schema["prefixItems"])))
 
     if "if" in schema:
-        if validator.evolve(schema=schema["if"]).is_valid(instance):
+        if is_valid(validator.descend(instance, schema["if"])):
             evaluated_indexes += find_evaluated_item_indexes_by_schema(
                 validator,
                 instance,
@@ -304,7 +304,7 @@ def find_evaluated_item_indexes_by_schema(validator, instance, schema):
     for keyword in ["contains", "unevaluatedItems"]:
         if keyword in schema:
             for k, v in enumerate(instance):
-                if validator.evolve(schema=schema[keyword]).is_valid(v):
+                if is_valid(validator.descend(v, schema[keyword])):
                     evaluated_indexes.append(k)
 
     for keyword in ["allOf", "oneOf", "anyOf"]:
@@ -401,7 +401,7 @@ def find_evaluated_property_keys_by_schema(validator, instance, schema):
             )
 
     if "if" in schema:
-        if validator.evolve(schema=schema["if"]).is_valid(instance):
+        if is_valid(validator.descend(instance, schema["if"])):
             evaluated_keys += find_evaluated_property_keys_by_schema(
                 validator,
                 instance,
